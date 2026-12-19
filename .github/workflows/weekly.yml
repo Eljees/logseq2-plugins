@@ -1,0 +1,39 @@
+name: weekly
+# Reads the marketplace and the latest release of every plugin. No plugin code is executed.
+on:
+  schedule:
+    - cron: '23 4 * * 6'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Are the rules still true in the latest Logseq?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m l2p.upstream
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m l2p.collect data
+      - run: python3 -m unittest
+      - name: Commit data
+        run: |
+          git config user.name "logseq2-plugins bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -qm "data: $(date -u +%F)"
+          for n in 1 2 3; do
+            if git pull --rebase -X theirs -q origin main && git push; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((n * 15))
+          done
+          exit 1
