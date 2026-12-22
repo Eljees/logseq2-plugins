@@ -16,6 +16,20 @@ def plugin(i="a", verdict="unknown", code="", **kw):
 
 
 class Site(unittest.TestCase):
+    def test_release_filter_uses_calendar_months_from_the_snapshot(self):
+        for generated, since in [("2026-12-19", "2025-12-19"), ("2024-02-29", "2023-02-28"),
+                                 ("2025-02-28", "2024-02-28")]:
+            with self.subTest(generated=generated):
+                html = site.page({"generated": generated, "plugins": [plugin(date=since)]})
+                self.assertIn('type="checkbox"', html)
+                self.assertIn(f'data-since="{since}"', html)
+                self.assertIn(f'data-until="{generated}"', html)
+                self.assertIn(f'data-d="{since}"', html)
+
+    def test_release_date_can_be_missing(self):
+        self.assertIn('data-d=""', site.row(plugin(tag=None, date=None)))
+        self.assertIn('data-d=""', site.row(plugin(date="")))
+
     def test_escapes_third_party_text(self):
         html = site.page({"generated": "2026-12-19", "plugins": [plugin('x"><script>1', title="<img src=x>", tag="<b>")]})
         self.assertNotIn("<img", html)

@@ -4,6 +4,8 @@ Which plugins of the Logseq marketplace work with Logseq 2, the version with DB 
 
 **[See the list](https://jesusborobia3.github.io/logseq2-plugins/)**. You can paste the names of your plugins to check them all at once.
 
+Select **Released in the last 12 months** to show plugins whose latest release falls between the same date last year and the page’s update date, inclusive. Plugins without a release date are hidden while the filter is on.
+
 The marketplace lets authors declare `supportsDB`, and the app shows it as an icon. On 19 December 2026, 162 of 664 plugins declared that they support DB graphs and 58 that they do not. The other 444 said nothing, and this project reads their published code to find out more.
 
 | Result | Meaning |

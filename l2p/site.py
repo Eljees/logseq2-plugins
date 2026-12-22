@@ -8,7 +8,8 @@ import csv
 import json
 import shutil
 import sys
-from datetime import datetime, timezone
+from calendar import monthrange
+from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from html import escape
 from pathlib import Path
@@ -68,8 +69,10 @@ def details(p):
 
 def row(p):
     a = anchor(p["id"])
-    latest = f"{e(p['tag'])}, {e(p['date'])}" if p["tag"] else ""
-    return (f'<tr id="{e(a)}" data-v="{p["verdict"]}" data-n="{e((p["id"] + "|" + p["title"]).lower())}">'
+    released = e(p.get("date"))
+    latest = ", ".join(filter(None, (e(p["tag"]), released)))
+    return (f'<tr id="{e(a)}" data-v="{p["verdict"]}" data-d="{released}" '
+            f'data-n="{e((p["id"] + "|" + p["title"]).lower())}">'
             f'<td><a href="https://github.com/{e(p["repo"])}" rel="nofollow">{e(p["title"])}</a>'
             f'<br><small><a href="#{e(a)}">{e(p["id"])}</a> {latest}</small></td>'
             f'<td class="num">{p["downloads"]:,}</td>'
@@ -89,6 +92,7 @@ form{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}#q{flex:1;min-width:12r
 JS = r"""
 const rows=[...document.querySelectorAll('tbody tr')],q=document.getElementById('q'),v=document.getElementById('v'),
 list=document.getElementById('list'),count=document.getElementById('count'),missing=document.getElementById('missing');
+const recent=document.getElementById('recent');
 const key=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 function show(){
   const names=list.value.split(/[\n,;]+/).map(s=>s.trim()).filter(key),found=new Set();
@@ -96,14 +100,15 @@ function show(){
   for(const r of rows){
     const own=r.dataset.n.split('|').map(key),hit=names.filter(x=>own.includes(key(x)));
     hit.forEach(x=>found.add(x));
-    const ok=(!names.length||hit.length)&&(!v.value||r.dataset.v===v.value)&&r.dataset.n.includes(q.value.trim().toLowerCase());
+    const inRange=!recent.checked||(r.dataset.d>=recent.dataset.since&&r.dataset.d<=recent.dataset.until);
+    const ok=inRange&&(!names.length||hit.length)&&(!v.value||r.dataset.v===v.value)&&r.dataset.n.includes(q.value.trim().toLowerCase());
     r.hidden=!ok;n+=ok;
   }
   count.textContent=n+' of '+rows.length+' plugins';
   const no=names.filter(x=>!found.has(x));
   missing.textContent=no.length?'Not found in the marketplace: '+no.join(', '):'';
 }
-for(const x of [q,v,list])x.addEventListener('input',show);
+for(const x of [q,v,list,recent])x.addEventListener('input',show);
 document.querySelector('form').addEventListener('submit',x=>x.preventDefault());
 show();
 """
@@ -111,6 +116,9 @@ show();
 
 def page(d):
     ps = d["plugins"]
+    snapshot = date.fromisoformat(d["generated"])
+    year = snapshot.year - 1
+    since = snapshot.replace(year=year, day=min(snapshot.day, monthrange(year, snapshot.month)[1]))
     n = {k: sum(p["verdict"] == k for p in ps) for k in LABEL}
     silent = len(ps) - n["supported"] - n["unsupported"]
     options = "".join(f'<option value="{k}">{LABEL[k]} ({n[k]})</option>' for k in LABEL)
@@ -130,7 +138,8 @@ This page adds what can be read in the published code of each one. Updated {e(d[
 <p>The plugins are not run, only their code is read, so “{LABEL['unknown']}” does not mean that a plugin works.
 <a href="{REPO}#how-it-works">How it works and what it misses</a>. Unofficial, not affiliated with Logseq.</p>
 <form><input id="q" type="search" placeholder="Search a plugin" aria-label="Search a plugin">
-<select id="v" aria-label="Result"><option value="">All results</option>{options}</select></form>
+<select id="v" aria-label="Result"><option value="">All results</option>{options}</select>
+<label><input id="recent" type="checkbox" data-since="{since}" data-until="{snapshot}"> Released in the last 12 months</label></form>
 <details><summary>Check all your plugins at once</summary>
 <p><label for="list">Paste the names or identifiers, one per line. Nothing leaves your browser.</label></p>
 <textarea id="list" rows="5"></textarea><p id="missing" role="status"></p></details>
